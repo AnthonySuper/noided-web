@@ -5,6 +5,7 @@
 
 module Noided.Pathname.Internal.RouterSpec (spec) where
 
+import Data.Dependent.Sum (DSum (..))
 import Data.Either (isRight)
 import Data.Maybe (isJust, isNothing)
 import Data.Text (Text)
@@ -15,6 +16,7 @@ import Noided.Pathname.Internal.PieceTemplate
 import Noided.Pathname.Internal.RouteParams
 import Noided.Pathname.Internal.Router
 import Noided.Pathname.Internal.SpecGen
+import Optics.Core (toListOf)
 import Test.Hspec
 import Test.QuickCheck (Gen, elements, forAll)
 import Test.Inspection
@@ -236,6 +238,19 @@ edgeCasesSpec = describe "edge cases" $ do
   it "returns nothing for non-empty path" $
     fmap routedResult (firstRouterMatch ["something"] router) `shouldBe` Nothing
 
+routerRoutesSpec :: Spec
+routerRoutesSpec = describe "routerRoutes" $ do
+  let router =
+        singletonRouter (StaticPiece "users" :/ PathEnd) (RoutedShowConst ("users_index" :: String))
+          <> singletonRouter (StaticPiece "users" :/ capPiece @Int :/ PathEnd) (RoutedShowConst "user_show")
+          <> singletonRouter PathEnd (RoutedShowConst "root")
+      routedValue :: DSum PathTemplate (RoutedShowConst String) -> String
+      routedValue (_ :=> RoutedShowConst t) = t
+  it "folds over every route in the same order as routerToRoutes" $
+    map routedValue (toListOf routerRoutes router) `shouldBe` map routedValue (routerToRoutes router)
+  it "visits every route" $
+    length (toListOf routerRoutes router) `shouldBe` 3
+
 expectPassInspection :: Result -> Expectation
 expectPassInspection a = a `shouldSatisfy` passedInspection
   where
@@ -260,5 +275,6 @@ spec = do
   threeCaptureSpec
   matcherAgreementSpec
   edgeCasesSpec
+  routerRoutesSpec
   inspectionSpec
   return ()

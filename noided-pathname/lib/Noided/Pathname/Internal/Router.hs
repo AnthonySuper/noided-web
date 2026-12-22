@@ -386,7 +386,7 @@ traverseRouterRoutes_ :: (Applicative f) => (DSum PathTemplate contained -> f u)
 traverseRouterRoutes_ f = foldrRouterWithKey (\k v r -> f (k :=> v) *> r) (pure ())
 
 routerRoutes :: Fold (Router contained) (DSum PathTemplate contained)
-routerRoutes = foldVL traverseRouterRoutes_
+routerRoutes = foldring $ \step nil -> foldrRouterWithKey (\k v r -> step (k :=> v) r) nil
 
 -- | Alter the value of a particular key in a functor context.
 -- This is used to implement 'atRouter', as well as many other functions.
